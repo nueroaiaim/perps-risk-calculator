@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Perps Risk Calculator</title>
+<link rel="icon" href="/static/icon.png">
+<style>
+@font-face{font-family:"Plex";src:url(/static/fonts/plex-sans-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Plex";src:url(/static/fonts/plex-sans-500.woff2) format("woff2");font-weight:500}
+@font-face{font-family:"Plex";src:url(/static/fonts/plex-sans-600.woff2) format("woff2");font-weight:600}
+@font-face{font-family:"Plex Mono";src:url(/static/fonts/plex-mono-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Plex Mono";src:url(/static/fonts/plex-mono-500.woff2) format("woff2");font-weight:500}
+@font-face{font-family:"Plex Mono";src:url(/static/fonts/plex-mono-600.woff2) format("woff2");font-weight:600}
+:root{
+  --bg:#0c0e11; --panel:#15181d; --raised:#1d222a; --inset:#0e1116; --line:#2b2e32; --line-soft:#22262b;
+  --text:#fafafa; --muted:#949ca6; --faint:#5f6670;
+  --green:#36cf8f; --green-hi:#4de0a3; --red:#fa6f5f; --amber:#e9b04f; --ease:cubic-bezier(.2,.7,.2,1);
+  --sans:"Plex","Segoe UI",system-ui,sans-serif;
+  --mono:"Plex Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0}
+html,body{background:var(--bg);color:var(--text);font:13px/1.4 var(--sans);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit;background:none;border:0;outline:0}
+.m{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .faint{color:var(--faint)} .g{color:var(--green)} .r{color:var(--red)} .a{color:var(--amber)}
+
+/* header */
+header{position:relative;z-index:30;height:52px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 20px;gap:20px}
+.mark{display:flex;align-items:center;gap:10px;font-weight:500;font-size:14px;letter-spacing:-.005em;white-space:nowrap}
+.wm{font:600 15px var(--mono);letter-spacing:-.04em;color:var(--text)} .wm i{font-style:normal;color:var(--green)}
+.nm2{color:var(--muted);font-weight:400;font-size:13px;padding-left:10px;border-left:1px solid var(--line)}
+.vr{width:1px;height:20px;background:var(--line)}
+.dd{position:relative}
+.dd>button{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:8px;cursor:pointer}
+.dd>button:hover{background:var(--panel)}
+.dd>button .lbl{font-size:11px;color:var(--muted)}
+.dd>button svg{color:var(--muted)}
+.menu{position:absolute;top:38px;left:0;z-index:20;width:300px;max-height:420px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.menu{visibility:hidden;opacity:0;transform:translateY(-4px) scale(.99);transform-origin:top left;transition:opacity .14s var(--ease),transform .14s var(--ease),visibility 0s .14s}
+.dd.open .menu{visibility:visible;opacity:1;transform:none;transition:opacity .14s var(--ease),transform .14s var(--ease)}
+.menu input{width:100%;height:34px;padding:0 10px;margin-bottom:6px;background:var(--inset);border:1px solid var(--line);border-radius:8px}
+.menu input:focus{border-color:var(--green)}
+.menu .grp{font-size:11px;color:var(--faint);padding:8px 8px 4px;text-transform:capitalize}
+.menu .it{display:flex;justify-content:space-between;align-items:center;width:100%;padding:7px 8px;border-radius:6px;cursor:pointer;text-align:left}
+.menu .it:hover,.menu .it.sel{background:var(--raised)}
+.menu .it span:last-child{color:var(--muted);font-size:12px}
+.px{margin-left:auto;text-align:right}
+.px b{font:600 16px var(--mono);font-variant-numeric:tabular-nums;transition:color .4s}
+.px div{font-size:11px;color:var(--muted)}
+.mode{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.mode i{width:6px;height:6px;border-radius:50%;background:var(--green)}
+.mode.demo i{background:var(--amber)} .mode.sandbox i{background:#5aa2ff}
+
+/* account strip */
+.strip{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--line)}
+.stat{padding:14px 20px;border-right:1px solid var(--line-soft)}
+.stat:last-child{border-right:0}
+.stat .k{font-size:11px;color:var(--muted);margin-bottom:4px}
+.stat .v{font:500 18px var(--mono);font-variant-numeric:tabular-nums}
+.stat .s{font-size:11px;color:var(--faint);margin-top:2px;font-family:var(--mono)}
+
+/* body */
+.wrap{display:grid;grid-template-columns:360px 1fr;min-height:calc(100vh - 52px - 71px)}
+.ticket{border-right:1px solid var(--line);padding:16px 20px}
+.side{position:relative;display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:16px}
+.knob{position:absolute;top:0;left:0;width:50%;height:100%;background:var(--green);transition:transform .24s var(--ease),background-color .24s}
+.side.short .knob{transform:translateX(100%);background:var(--red)}
+.side button{position:relative;z-index:1;height:36px;cursor:pointer;color:var(--muted);font-weight:500}
+.side button.on{color:#04130c}
+.f{margin-bottom:14px}
+.f .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:2px}
+.tabs button{padding:2px 7px;border-radius:5px;font-size:11px;color:var(--faint);cursor:pointer}
+.tabs button:hover{color:var(--text)}
+.tabs button.on{background:var(--raised);color:var(--text)}
+.in{display:flex;align-items:center;height:40px;background:var(--inset);border:1px solid var(--line);border-radius:8px;padding:0 4px 0 12px}
+.in:focus-within{border-color:var(--green)}
+.in input{flex:1;min-width:0;height:100%;font:15px var(--mono);font-variant-numeric:tabular-nums}
+.in .u{font-size:12px;color:var(--faint);padding:0 8px}
+.in .x{font-size:11px;color:var(--muted);padding:4px 8px;border-radius:5px;cursor:pointer;border:1px solid var(--line)}
+.in .x.on{color:var(--green);border-color:rgba(54,207,143,.4)}
+.quick{display:flex;gap:4px;margin-top:6px}
+.quick button{flex:1;height:26px;border:1px solid var(--line-soft);border-radius:6px;font:11px var(--mono);color:var(--muted);cursor:pointer}
+.quick button:hover{border-color:var(--line);color:var(--text)}
+.quick button.on{border-color:var(--green);color:var(--green)}
+.sub2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sub2>div{min-width:0}
+.in input{width:100%}
+.sub2 .in{height:34px}
+.sub2 .in input{font-size:13px}
+.hr{height:1px;background:var(--line-soft);margin:16px 0}
+.note{font-size:11px;color:var(--faint);margin-top:6px}
+.err{font-size:12px;color:var(--red);margin-top:6px}
+
+/* result */
+.out{padding:16px 24px;display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:24px;align-content:start}
+.sec-t{font-size:12px;color:var(--muted);font-weight:500;margin-bottom:12px}
+.size{display:flex;align-items:baseline;gap:8px}
+.size b{font:600 34px var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.size span{color:var(--muted)}
+.size button{margin-left:auto;height:30px;padding:0 12px;border-radius:7px;background:var(--green);color:#000;font-weight:600;font-size:12px;cursor:pointer}
+.size button:hover{background:var(--green-hi)}
+.usd{color:var(--muted);font-family:var(--mono);margin-top:2px}
+.state{margin:14px 0 6px;padding:9px 12px;border-left:2px solid var(--green);background:var(--panel);border-radius:0 6px 6px 0;font-size:12px;color:#cfd5db;line-height:1.5}
+.state.cap{border-color:var(--amber)} .state.bad{border-color:var(--red)}
+.rows{border-top:1px solid var(--line-soft)}
+.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line-soft)}
+.row .k{color:var(--muted)}
+.row .v{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tp{display:grid;grid-template-columns:auto 1fr auto;gap:0 16px;margin-top:14px}
+.tp div{padding:6px 0;border-bottom:1px solid var(--line-soft);font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tp .h{font-family:var(--sans);font-size:11px;color:var(--faint);border-bottom:1px solid var(--line)}
+.tp div:nth-child(3n){text-align:right}
+.use{margin-top:16px}
+.use .ln{display:grid;grid-template-columns:110px 1fr 56px;align-items:center;gap:10px;margin-bottom:8px;font-size:12px}
+.track{height:4px;background:var(--line-soft);border-radius:2px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--green);transition:width .2s}
+.track i.cap{background:var(--amber)} .track i.bad{background:var(--red)}
+
+table{width:100%;border-collapse:collapse}
+th{font-weight:400;font-size:11px;color:var(--faint);text-align:right;padding:0 10px 8px;border-bottom:1px solid var(--line)}
+td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line-soft);font-family:var(--mono);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:rgba(255,255,255,.02)}
+tr.cur td{color:var(--text);background:rgba(54,207,143,.06)}
+tr.cur td:first-child{box-shadow:inset 2px 0 var(--green);padding-left:8px}
+td .track{width:100%;min-width:80px}
+.flag{font:11px var(--sans);color:var(--faint)}
+.flag.cap{color:var(--amber)} .flag.no{color:var(--red)}
+
+footer{border-top:1px solid var(--line);padding:10px 20px;display:flex;justify-content:space-between;font-size:11px;color:var(--faint)}
+.toast{position:fixed;right:20px;bottom:44px;z-index:90;background:var(--raised);border:1px solid var(--line);padding:9px 14px;border-radius:8px;font-size:12px;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .25s var(--ease);pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.banner{display:none;padding:8px 20px;background:rgba(250,111,95,.08);border-bottom:1px solid rgba(250,111,95,.25);color:#ffc9c2;font-size:12px}
+.banner.on{display:block}
+.gear{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+.gear:hover,.dd.open .gear{background:var(--panel);color:var(--text)}
+#setMenu{left:auto;right:0;width:280px}
+#setMenu .head{padding:10px 10px 8px;border-bottom:1px solid var(--line-soft);margin-bottom:4px}
+#setMenu .head b{font-weight:500;display:block}
+#setMenu .head span{font-size:12px;color:var(--muted)}
+#setMenu .it{justify-content:flex-start;gap:10px}
+#setMenu .it.danger{color:#ffb3a9}
+#setMenu .sep{height:1px;background:var(--line-soft);margin:4px 0}
+#setMenu .tip{font-size:11px;color:var(--faint);padding:4px 10px 8px;line-height:1.5}
+
+/* motion */
+button{transition:background-color .15s,color .15s,border-color .15s,transform .08s,opacity .15s}
+button:active:not(:disabled),.link:active{transform:scale(.97)}
+.in{transition:border-color .15s,background-color .15s}
+.state{transition:border-color .25s,background-color .25s}
+#size{transition:color .6s} #size.bump{color:var(--green-hi);transition:none}
+#copy.done{background:var(--raised);color:var(--green)}
+.rise{opacity:0;transform:translateY(8px)}
+body.shown .rise{animation:rise .5s var(--ease) forwards;animation-delay:calc(var(--i,0)*50ms)}
+@keyframes rise{to{opacity:1;transform:none}}
+body.leaving #main,body.leaving #onb,body.leaving #foot{opacity:0;transition:opacity .18s}
+
+/* splash */
+#splash{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;transition:opacity .4s var(--ease),visibility 0s .4s}
+#splash.done{opacity:0;visibility:hidden}
+.sp{display:flex;flex-direction:column;align-items:center}
+.sp .big{font:600 44px var(--mono);letter-spacing:-.04em;display:flex}
+.sp .big span{display:inline-block}
+.sp .ra{animation:fl .45s .05s var(--ease) both} .sp .rb{animation:fr .45s .05s var(--ease) both}
+.sp .rs{color:var(--green);animation:sl .4s .3s var(--ease) both}
+@keyframes fl{from{opacity:0;transform:translateX(10px)}} @keyframes fr{from{opacity:0;transform:translateX(-10px)}}
+@keyframes sl{from{opacity:0;transform:scaleY(.2) rotate(-20deg)}}
+.sp .nm{margin-top:14px;font-size:13px;color:var(--muted);letter-spacing:-.005em;animation:fu .45s .45s var(--ease) both}
+.sp .bar{margin-top:22px;width:120px;height:2px;border-radius:1px;background:var(--line-soft);overflow:hidden;animation:fi .3s .8s both}
+.sp .bar i{display:block;width:40%;height:100%;background:var(--green);animation:slide 1.1s .8s ease-in-out infinite}
+@keyframes fu{from{opacity:0;transform:translateY(6px)}} @keyframes fi{from{opacity:0}}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+body.fast .sp *{animation:none!important} body.fast .sp .bar{opacity:0}
+
+/* onboarding */
+#onb{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;overflow:auto}
+body.onb #onb{display:grid;place-items:center}
+body.onb #main,body.onb #foot{visibility:hidden}
+.ob{width:100%;max-width:460px;padding:48px 24px}
+.ob-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:44px}
+.ob-top .mark{margin:0}
+.prog{display:flex;gap:4px} .prog i{width:24px;height:3px;border-radius:2px;background:var(--line);transition:background-color .35s var(--ease)}
+.prog i.on{background:var(--green)} .prog.hide{visibility:hidden}
+.pane{display:none} .pane.on{display:block;animation:pin .38s var(--ease) both} .pane.on.bk{animation-name:pback}
+@keyframes pin{from{opacity:0;transform:translateX(14px)}} @keyframes pback{from{opacity:0;transform:translateX(-14px)}}
+.pane .k{font:12px var(--mono);color:var(--faint);margin-bottom:10px}
+.feat{list-style:none;margin:0 0 4px;padding:0;border-top:1px solid var(--line-soft)}
+.feat li{display:grid;grid-template-columns:28px 1fr;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.feat li::before{content:attr(data-n);font:12px var(--mono);color:var(--green);padding-top:1px}
+.feat b{font-weight:500;display:block;margin-bottom:2px} .feat span{color:var(--muted)}
+.btnrow{display:flex;gap:8px;margin-top:24px} .btnrow .primary{margin:0;flex:1}
+.secondary{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:42px;padding:0 16px;border:1px solid var(--line);border-radius:8px;color:var(--text);text-decoration:none;cursor:pointer;white-space:nowrap;font-weight:500}
+.secondary:hover{background:var(--panel)}
+.callout{margin:18px 0 0;padding:12px 14px;border:1px solid var(--line-soft);border-radius:8px;background:var(--panel);color:var(--muted);line-height:1.5;font-size:12px}
+.callout b{color:var(--text);font-weight:500}
+.back{margin-top:28px;font-size:12px;color:var(--faint);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.back:hover{color:var(--text)}
+.spin{width:14px;height:14px;border:1.5px solid rgba(4,19,12,.3);border-top-color:#04130c;border-radius:50%;animation:rot .7s linear infinite;display:inline-block;vertical-align:-2px;margin-right:8px}
+@keyframes rot{to{transform:rotate(360deg)}}
+.okbox{display:none;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;border:1px solid rgba(54,207,143,.35);background:rgba(54,207,143,.06);border-radius:8px}
+.okbox.on{display:flex;animation:fu .35s var(--ease) both}
+.okbox svg{flex:none} .okbox circle{stroke-dasharray:63;stroke-dashoffset:63;animation:draw .5s var(--ease) forwards}
+.okbox path{stroke-dasharray:14;stroke-dashoffset:14;animation:draw .3s .35s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.okbox b{font-weight:500;display:block} .okbox span{font-size:12px;color:var(--muted)}
+.fld{margin-bottom:16px} .fld>label{display:flex;justify-content:space-between;align-items:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);margin-top:8px;cursor:pointer}
+.sw b{font-weight:500;display:block} .sw span{font-size:12px;color:var(--muted)}
+.sw i{position:relative;width:34px;height:20px;border-radius:10px;background:var(--line);flex:none;transition:background-color .2s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
+.sw.on i{background:var(--green)} .sw.on i::after{transform:translateX(14px)}
+
+/* tour */
+#tour{position:fixed;inset:0;z-index:70;display:none} #tour.on{display:block}
+#spot{position:absolute;border-radius:10px;box-shadow:0 0 0 9999px rgba(5,7,9,.74);outline:1px solid rgba(54,207,143,.55);outline-offset:0;transition:top .38s var(--ease),left .38s var(--ease),width .38s var(--ease),height .38s var(--ease);pointer-events:none}
+#tip{position:absolute;width:300px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 16px 14px;box-shadow:0 18px 44px rgba(0,0,0,.5);transition:top .38s var(--ease),left .38s var(--ease)}
+#tip .k{font:11px var(--mono);color:var(--faint);margin-bottom:8px}
+#tip h3{font-size:14px;font-weight:500;margin-bottom:6px} #tip p{color:var(--muted);line-height:1.55}
+#tip .tr{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
+#tip .tr .sk{font-size:12px;color:var(--faint);cursor:pointer} #tip .tr .sk:hover{color:var(--text)}
+#tip .tr div{display:flex;gap:6px}
+#tip .tb{height:30px;padding:0 12px;border-radius:7px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--line)}
+#tip .tb.go{background:var(--green);border-color:var(--green);color:#04130c;font-weight:600}
+#tip .tb.go:hover{background:var(--green-hi)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;animation-delay:0s!important;transition-duration:1ms!important}}
+
+.ob h1{font-size:22px;font-weight:500;letter-spacing:-.01em;margin-bottom:8px}
+.ob p{color:var(--muted);line-height:1.55;margin-bottom:22px}
+.ob label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.ob .in{height:44px}
+.ob .in input{font-size:13px}
+.primary{width:100%;height:42px;margin-top:12px;border-radius:8px;background:var(--green);color:#04130c;font-weight:600;cursor:pointer}
+.primary:hover{background:var(--green-hi)} .primary:disabled{opacity:.6;cursor:default}
+.steps{margin:28px 0 0;padding:16px 0 0;border-top:1px solid var(--line-soft);list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:12px;color:var(--muted);margin-bottom:10px;line-height:1.5}
+.steps li::before{content:counter(s);font:12px var(--mono);color:var(--faint);width:12px;flex:none;padding-top:1px}
+.steps b{color:var(--text);font-weight:500}
+.alt{display:flex;justify-content:space-between;align-items:center;margin-top:24px;padding-top:16px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--faint)}
+.link{color:var(--text);cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.link:hover{text-decoration-color:var(--text)}
+.saved{font-size:12px;color:var(--faint);margin-top:10px;display:flex;gap:6px;align-items:center}
+@media(max-width:980px){.wrap{grid-template-columns:1fr}.ticket{border-right:0;border-bottom:1px solid var(--line)}.out{grid-template-columns:1fr}.strip{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:600px){header{flex-wrap:wrap;height:auto;padding:10px 16px}.strip{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<script>try{if(sessionStorage.getItem("quick")){document.body.classList.add("fast");sessionStorage.removeItem("quick")}}catch(e){}</script>
+<div id="splash"><div class="sp">
+  <div class="big"><span class="ra">r</span><span class="rs">/</span><span class="rb">r</span></div>
+  <div class="nm">Perps Risk Calculator</div>
+  <div class="bar"><i></i></div>
+</div></div>
+
+<section id="onb"><div class="ob">
+  <div class="ob-top"><div class="mark"><span class="wm">r<i>/</i>r</span><span class="nm2">Perps Risk Calculator</span></div><div class="prog" id="prog"><i></i><i></i><i></i><i></i></div></div>
+
+  <div class="pane" data-p="welcome">
+    <div class="k">Welcome</div>
+    <h1>Size every trade to the dollar</h1>
+    <p>Perps Risk Calculator reads your MyFundedPerps account and tells you exactly what to order for any stop, and what a loss will really cost.</p>
+    <ul class="feat">
+      <li data-n="01"><div><b>The exact size to order</b><span>Rounded to each market's size step and minimum.</span></div></li>
+      <li data-n="02"><div><b>The real loss at your stop</b><span>Including when the leverage cap shrinks your position.</span></div></li>
+      <li data-n="03"><div><b>Your limits, live</b><span>A warning before one loss hits your daily or max-loss limit.</span></div></li>
+    </ul>
+    <div class="btnrow"><button class="primary" data-go="key">Get started</button></div>
+    <div class="alt"><span>Just looking?</span><span class="link" data-act="demo">Try it with demo data</span></div>
+  </div>
+
+  <div class="pane" data-p="key">
+    <div class="k">Step 1 of 3</div>
+    <h1>Create a Read Only key</h1>
+    <p>The calculator only reads your account. It never trades.</p>
+    <ol class="steps" style="border:0;padding:0;margin:0">
+      <li><span>On MyFundedPerps, open <b>Settings → API keys</b>. The button below takes you there.</span></li>
+      <li><span>Create a new key and set its permission to <b>Read Only</b>.</span></li>
+      <li><span>Copy the key. You'll paste it on the next screen.</span></li>
+    </ol>
+    <div class="callout"><b>Why Read Only?</b> A Read Only key can see your balance and prices but can't place, change or close trades, so even a leaked key can't touch your account.</div>
+    <div class="btnrow"><a class="secondary" href="https://myfundedperpetuals.com/settings?section=api-keys" target="_blank" rel="noopener">Open API keys <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 1h6v6M9 1L1 9"/></svg></a><button class="primary" data-go="paste">I have my key</button></div>
+    <div class="back" data-back="welcome">← Back</div>
+  </div>
+
+  <div class="pane" data-p="paste">
+    <div class="k" id="pasteK">Step 2 of 3</div>
+    <h1>Paste your key</h1>
+    <p>It's checked with MyFundedPerps, then saved in Windows Credential Manager on this computer. It isn't sent anywhere else.</p>
+    <div class="banner" id="setupNote" style="margin:0 0 16px;border-radius:8px;border:1px solid rgba(250,111,95,.25)"></div>
+    <label for="keyIn">API key</label>
+    <div class="in"><input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="fp_live_…"><button class="x" id="keyShow" type="button">Show</button></div>
+    <div class="err" id="keyErr"></div>
+    <button class="primary" id="keyGo">Connect</button>
+    <div class="okbox" id="okBox"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#36cf8f" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.3l3 3 6-6.3"/></svg><div><b>Connected</b><span id="okTxt"></span></div></div>
+    <div class="back" id="pasteBack" data-back="key">← Back</div>
+  </div>
+
+  <div class="pane" data-p="prefs">
+    <div class="k">Step 3 of 3</div>
+    <h1>Set your defaults</h1>
+    <p>What the calculator starts with each time. You can change any of it on the main screen.</p>
+    <div class="fld"><label>Risk per trade <div class="tabs" id="obRiskMode"><button data-v="usd" class="on">USD</button><button data-v="pct">% of room</button></div></label>
+      <div class="in"><input id="obRisk" inputmode="decimal" value="10"><span class="u" id="obRiskU">USD</span></div></div>
+    <div class="fld"><label>Fee per side <span class="faint" style="font-size:11px">optional</span></label><div class="in"><input id="obFee" inputmode="decimal" value="0"><span class="u">%</span></div></div>
+    <div class="sw on" id="obShortcut"><div><b>Add to Desktop and Start menu</b><span>Open it like any other app.</span></div><i></i></div>
+    <div class="btnrow"><button class="primary" id="finish">Open the calculator</button></div>
+  </div>
+</div></section>
+
+<div id="tour"><div id="spot"></div><div id="tip"><div class="k" id="tipK"></div><h3 id="tipH"></h3><p id="tipP"></p><div class="tr"><span class="sk" id="tipSkip">Skip tour</span><div><button class="tb" id="tipBack">Back</button><button class="tb go" id="tipNext">Next</button></div></div></div></div>
+<div id="main">
+<header class="rise" style="--i:0">
+  <div class="mark"><span class="wm">r<i>/</i>r</span><span class="nm2">Perps Risk Calculator</span></div>
+  <div class="vr"></div>
+  <div class="dd" id="acctDd"><button id="acctBtn"><div style="text-align:left"><div class="lbl">Account</div><div id="acctTxt">—</div></div><svg width="10" height="6"><path d="M1 1l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.4"/></svg></button><div class="menu" id="acctMenu"></div></div>
+  <div class="dd" id="mktDd"><button id="mktBtn"><div style="text-align:left"><div class="lbl">Market</div><div id="mktTxt">—</div></div><svg width="10" height="6"><path d="M1 1l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.4"/></svg></button><div class="menu" id="mktMenu"><input id="mktSearch" placeholder="Search markets"><div id="mktList"></div></div></div>
+  <div class="px"><b id="px">—</b><div id="pxSub">connecting</div></div>
+  <div class="vr"></div>
+  <div class="mode" id="mode"><i></i><span id="modeTxt">Live</span></div>
+  <div class="dd" id="setDd"><button class="gear" id="setBtn" aria-label="Settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg></button><div class="menu" id="setMenu"></div></div>
+</header>
+<div class="banner" id="banner"></div>
+
+<section class="strip rise" style="--i:1">
+  <div class="stat"><div class="k">Equity</div><div class="v" id="eq">—</div><div class="s" id="eqSub">&nbsp;</div></div>
+  <div class="stat"><div class="k">Daily-loss room</div><div class="v" id="dll">—</div><div class="s" id="dllSub">&nbsp;</div></div>
+  <div class="stat"><div class="k">Max-loss room</div><div class="v" id="mdd">—</div><div class="s" id="mddSub">&nbsp;</div></div>
+  <div class="stat"><div class="k">Leverage cap</div><div class="v" id="lev">—</div><div class="s" id="levSub">&nbsp;</div></div>
+  <div class="stat"><div class="k">Max position</div><div class="v" id="maxPos">—</div><div class="s" id="maxPosSub">&nbsp;</div></div>
+</section>
+
+<div class="wrap">
+  <aside class="ticket rise" style="--i:2">
+    <div class="side" id="side"><i class="knob"></i><button class="on" data-v="1">Long</button><button data-v="-1">Short</button></div>
+
+    <div class="f">
+      <div class="top"><span>Entry</span><span id="entryState" class="faint"></span></div>
+      <div class="in"><input id="entry" inputmode="decimal"><button class="x on" id="follow">Live</button></div>
+    </div>
+
+    <div class="f">
+      <div class="top"><span>Stop</span><div class="tabs" id="stopMode"><button data-v="dist" class="on">Distance</button><button data-v="pct">%</button><button data-v="px">Price</button></div></div>
+      <div class="in"><input id="stop" inputmode="decimal"><span class="u" id="stopU">pts</span></div>
+      <div class="quick" id="stopQuick"></div>
+      <div class="err" id="stopErr"></div>
+    </div>
+
+    <div class="f">
+      <div class="top"><span>Risk</span><div class="tabs" id="riskMode"><button data-v="usd" class="on">USD</button><button data-v="pct">% of room</button></div></div>
+      <div class="in"><input id="risk" inputmode="decimal" value="10"><span class="u" id="riskU">USD</span></div>
+      <div class="quick" id="riskQuick"></div>
+    </div>
+
+    <div class="hr"></div>
+    <div class="f">
+      <div class="top"><span>Costs</span><span class="faint">added to the stop</span></div>
+      <div class="sub2">
+        <div><div class="note" style="margin:0 0 4px">Slippage</div><div class="in"><input id="slip" inputmode="decimal" value="0"><span class="u" id="slipU">pts</span></div></div>
+        <div><div class="note" style="margin:0 0 4px">Fee / side</div><div class="in"><input id="fee" inputmode="decimal" value="0"><span class="u">%</span></div></div>
+        <div><div class="note" style="margin:0 0 4px">Lev. used</div><div class="in"><input id="levUse" inputmode="decimal" value="100"><span class="u">%</span></div></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="out">
+    <section class="rise" style="--i:3" id="orderSec">
+      <div class="sec-t">Order</div>
+      <div class="size"><b id="size">—</b><span id="sym"></span><button id="copy">Copy size</button></div>
+      <div class="usd" id="notional">&nbsp;</div>
+      <div class="state" id="state">Waiting for price…</div>
+      <div class="rows">
+        <div class="row"><span class="k">Loss at stop</span><span class="v" id="loss">—</span></div>
+        <div class="row"><span class="k">Of planned risk</span><span class="v" id="share">—</span></div>
+        <div class="row"><span class="k">Stop price</span><span class="v" id="stopPx">—</span></div>
+        <div class="row"><span class="k">Stop distance</span><span class="v" id="stopDist">—</span></div>
+        <div class="row"><span class="k">Leverage used</span><span class="v" id="levUsed">—</span></div>
+        <div class="row"><span class="k">Fees, round trip</span><span class="v" id="fees">—</span></div>
+      </div>
+      <div class="tp" id="tp"></div>
+      <div class="use">
+        <div class="ln"><span class="muted">Daily-loss room</span><div class="track"><i id="uDll"></i></div><span class="m" id="uDllV" style="text-align:right">—</span></div>
+        <div class="ln"><span class="muted">Max-loss room</span><div class="track"><i id="uMdd"></i></div><span class="m" id="uMddV" style="text-align:right">—</span></div>
+      </div>
+    </section>
+
+    <section class="rise" style="--i:4" id="ladderSec">
+      <div class="sec-t">Stop ladder</div>
+      <table><thead><tr><th>Stop</th><th>%</th><th>Size</th><th>Notional</th><th>Loss</th><th style="width:22%">Of planned</th><th></th></tr></thead><tbody id="ladder"></tbody></table>
+    </section>
+  </main>
+</div>
+
+</div>
+<footer id="foot" class="rise" style="--i:5"><span>Read only · your API key stays on this computer</span><span>Not affiliated with MyFundedPerps · not trading advice · v<span id="ver"></span></span></footer>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const S={mode:"live",markets:[],m:null,accts:[],a:null,price:null,side:1,stopMode:"dist",riskMode:"usd",follow:true};
+
+// ---------- formatting
+const isIdx=()=>/indices|index|commod|forex|fx|stock|equit/i.test(S.m?.category||"");
+function decOf(x){ if(!x||x<=0) return null; return Math.max(0,Math.min(10,Math.round(-Math.log10(x)+0.4999))); }
+function pxDec(){ const t=decOf(S.m?.tick); if(t!=null) return t; const p=S.price||1; return p>=1000?2:p>=10?3:p>=1?4:p>=0.01?6:8; }
+const fPx=x=>x==null||!isFinite(x)?"—":x.toLocaleString("en-US",{minimumFractionDigits:pxDec(),maximumFractionDigits:pxDec()});
+const fUsd=(x,d=2)=>x==null||!isFinite(x)?"—":(x<0?"−":"")+"$"+Math.abs(x).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const fSize=x=>x==null||!isFinite(x)?"—":(+x.toFixed(decOf(S.m?.sizeStep)??4)).toLocaleString("en-US",{maximumFractionDigits:decOf(S.m?.sizeStep)??4});
+const fPct=x=>!isFinite(x)?"—":(x<1?x.toFixed(3):x<10?x.toFixed(2):x.toFixed(1))+"%";
+const n=id=>{const v=parseFloat(String($(id).value).replace(/[,$%\s]/g,""));return isFinite(v)?v:NaN;};
+const fl=(x,st)=>st>0?Math.floor(x/st+1e-9)*st:x;
+const unit=()=>isIdx()?"pts":"";
+function fDist(d){ if(!isFinite(d)) return "—"; return isIdx()? +d.toFixed(Math.min(pxDec(),2))+" pts" : "$"+fPx(d); }
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),1400);}
+
+// ---------- math (mirrors sizing.py)
+function maxSize(o){ return o.price>0&&o.eq>0 ? fl(o.eq*o.m.maxLeverage*o.lu/o.price,o.m.sizeStep) : 0; }
+function sizeFor(dist,risk,o){
+  const cap=maxSize(o), per=dist+o.slip+2*o.fee*o.price, want=risk/per;
+  let size=fl(Math.min(want,cap),o.m.sizeStep), note="";
+  if(size<o.m.minSize-1e-12||size*o.price<o.m.minNotional-1e-9){note=size>0?`under the ${fUsd(o.m.minNotional,0)} minimum order`:"no size fits";size=0;}
+  const fees=2*o.fee*o.price*size;
+  return {size,loss:size*(dist+o.slip)+fees,fees,cap,capped:want>cap+1e-12,notional:size*o.price,note};
+}
+function room(){ const a=S.a; if(!a) return null; const r=[a.dailyLossRoom,a.maxLossRoom].filter(x=>x!=null); return r.length?Math.max(0,Math.min(...r)):null; }
+
+// ---------- data
+async function j(u,o){o=o||{};if(o.method&&o.method!=="GET")o.headers=Object.assign({"Content-Type":"application/json","X-Calc":"1"},o.headers||{});const r=await fetch(u,o);const d=await r.json();if(!r.ok)throw new Error(d.error||r.statusText);return d;}
+function banner(t){const b=$("banner");b.textContent=t;b.classList.add("on");}
+const post=(u,b)=>j(u,{method:"POST",body:JSON.stringify(b||{})});
+setInterval(()=>post("/api/ping").catch(()=>{}),10000); post("/api/ping").catch(()=>{});
+
+// ---------- app state helpers
+let P={}, C=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function leave(){try{sessionStorage.setItem("quick","1")}catch(e){} document.body.classList.add("leaving"); setTimeout(()=>location.reload(),190);}
+let _pt,_pend={}; function savePrefs(o){Object.assign(P,o); Object.assign(_pend,o); clearTimeout(_pt); _pt=setTimeout(()=>{const d=_pend;_pend={};post("/api/prefs",d).catch(()=>{});},400);}
+function currentPrefs(){const o={riskMode:S.riskMode,risk:n("risk"),fee:n("fee")||0,levUse:n("levUse")||100,side:S.side};if(S.m)o["slip:"+S.m.symbol]=n("slip")||0;return o;}
+
+// ---------- splash
+const T0=performance.now();
+async function hideSplash(){
+  const min=document.body.classList.contains("fast")?150:1100, el=performance.now()-T0;
+  if(el<min) await sleep(min-el);
+  $("splash").classList.add("done"); document.body.classList.add("shown");
+}
+
+// ---------- onboarding
+let obFlow="first";
+function showPane(name,back){
+  document.querySelectorAll(".pane").forEach(p=>{p.classList.remove("on","bk");});
+  const p=document.querySelector(`.pane[data-p="${name}"]`); void p.offsetWidth; p.classList.add("on"); if(back)p.classList.add("bk");
+  const idx={welcome:0,key:1,paste:2,prefs:3}[name];
+  [...$("prog").children].forEach((x,i)=>x.classList.toggle("on",i<=idx));
+  if(name==="paste") setTimeout(()=>$("keyIn").focus(),60);
+}
+function openOnb(start,flow){
+  obFlow=flow||"first";
+  $("prog").classList.toggle("hide",obFlow!=="first");
+  $("pasteK").textContent=obFlow==="first"?"Step 2 of 3":(S.mode==="demo"?"Connect your account":"Change API key");
+  $("pasteBack").textContent=obFlow==="first"?"← Back":"Cancel";
+  $("okBox").classList.remove("on"); $("keyGo").style.display=""; $("keyErr").textContent=""; $("keyIn").value="";
+  document.body.classList.add("onb"); showPane(start);
+}
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>showPane(b.dataset.go));
+document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{
+  if(b.id==="pasteBack"&&obFlow!=="first"){document.body.classList.remove("onb");return;}
+  showPane(b.dataset.back,true);});
+document.querySelectorAll('[data-act="demo"]').forEach(b=>b.onclick=async()=>{await post("/api/demo");leave();});
+$("keyShow").onclick=()=>{const i=$("keyIn");i.type=i.type==="password"?"text":"password";$("keyShow").textContent=i.type==="password"?"Show":"Hide";};
+$("keyIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("keyGo").click();});
+$("keyIn").addEventListener("input",()=>$("keyErr").textContent="");
+$("keyGo").onclick=async()=>{
+  const k=$("keyIn").value.trim(); if(!k){$("keyErr").textContent="Paste your key first.";$("keyIn").focus();return;}
+  const b=$("keyGo"); b.disabled=true; b.innerHTML='<span class="spin"></span>Checking with MyFundedPerps…';
+  try{
+    const r=await post("/api/connect",{key:k}); $("keyIn").value="";
+    const n=(r.accounts||[]).length;
+    $("okTxt").textContent=n?`Found ${n} active account${n>1?"s":""}: ${r.accounts.slice(0,3).join(", ")}${n>3?"…":""}`:"No active accounts on this key yet.";
+    b.style.display="none"; $("okBox").classList.add("on"); $("setupNote").classList.remove("on");
+    await sleep(1300);
+    if(obFlow==="first"&&!P.onboarded) showPane("prefs"); else leave();
+  }catch(e){$("keyErr").textContent=e.message;}
+  b.disabled=false; b.textContent="Connect";
+};
+$("obRiskMode").onclick=e=>{const b=e.target.closest("button");if(!b)return;setTabs("obRiskMode",b.dataset.v);$("obRisk").value=b.dataset.v==="pct"?"25":"10";$("obRiskU").textContent=b.dataset.v==="pct"?"% of room":"USD";};
+$("obShortcut").onclick=()=>$("obShortcut").classList.toggle("on");
+$("finish").onclick=async()=>{
+  const b=$("finish"); b.disabled=true;
+  const rm=$("obRiskMode").querySelector(".on").dataset.v, num=id=>{const v=parseFloat($(id).value);return isFinite(v)&&v>=0?v:0;};
+  await post("/api/prefs",{onboarded:true,riskMode:rm,risk:num("obRisk")||(rm==="pct"?25:10),fee:num("obFee")}).catch(()=>{});
+  if(C&&C.canShortcut&&$("obShortcut").classList.contains("on")) await post("/api/shortcut").catch(()=>{});
+  leave();
+};
+
+// ---------- settings menu
+function buildSettings(c){
+  const live=c.mode==="live"||c.mode==="sandbox", it=(id,t,cls="")=>`<button class="it ${cls}" data-a="${id}">${t}</button>`;
+  let h=`<div class="head"><b>${live?"Connected":"Demo data"}</b><span>${live?(c.mode==="sandbox"?"Sandbox key · read only":"MyFundedPerps · read only"):"Simulated account and prices"}</span></div>`;
+  if(live){ h+=it("change","Change API key"); h+=c.keyFromEnv?`<div class="tip">This key comes from the MFP_API_KEY setting on your PC, so it can't be removed from here.</div>`:it("remove","Remove key from this computer","danger"); h+=it("demo","Switch to demo data"); }
+  else h+=it("change","Connect your account");
+  h+=`<div class="sep"></div>`+it("tour","Show the tour");
+  if(c.canShortcut) h+=it("shortcut",c.shortcut?"Shortcut added ✓":"Add to Desktop and Start menu");
+  h+=`<div class="sep"></div>`+it("quit","Quit");
+  $("setMenu").innerHTML=h;
+}
+$("setBtn").onclick=e=>{e.stopPropagation();const o=$("setDd").classList.contains("open");closeMenus();if(!o)$("setDd").classList.add("open");};
+$("setMenu").onclick=async e=>{const b=e.target.closest(".it");if(!b)return;const a=b.dataset.a;closeMenus();
+  try{
+    if(a==="change") openOnb("paste","change");
+    else if(a==="remove"){if(confirm("Remove the saved API key from this computer?")){await post("/api/disconnect");leave();}}
+    else if(a==="demo"){await post("/api/demo");leave();}
+    else if(a==="tour") startTour();
+    else if(a==="shortcut"){const r=await post("/api/shortcut");toast(r.message);C.shortcut=true;buildSettings(C);}
+    else if(a==="quit"){await post("/api/quit").catch(()=>{});document.body.classList.add("leaving");setTimeout(()=>{document.body.innerHTML='<div style="display:grid;place-items:center;height:100vh;color:var(--muted)">Closed. You can close this window.</div>';window.close();},200);}
+  }catch(err){toast(err.message);}
+};
+
+// ---------- tour
+const TOUR=[
+  {el:".strip",h:"Your account, live",p:"Equity, and how much you can still lose today and overall. It refreshes on its own every 20 seconds."},
+  {el:"#mktDd",h:"Any market",p:"Switch between crypto, indices and everything else. Each market uses its own leverage cap, size step and minimum order."},
+  {el:".ticket",h:"Plan the trade",p:"Pick long or short. Set the stop as a distance, a % of price or a stop price, and choose how much to risk."},
+  {el:"#orderSec",h:"What to order",p:"The exact size to enter on MyFundedPerps, and what a stop-out really costs. Amber means the leverage cap is cutting your risk."},
+  {el:"#ladderSec",h:"Compare stops",p:"Size and real loss for tighter and wider stops. Click any row to use that stop."},
+];
+let ti=0;
+function startTour(){closeMenus();ti=0;$("tour").classList.add("on");placeTour();}
+function endTour(){$("tour").classList.remove("on");if(!P.toured)savePrefs({toured:true});}
+function placeTour(){
+  const t=TOUR[ti], el=document.querySelector(t.el); if(!el){endTour();return;}
+  const r=el.getBoundingClientRect(), pad=6, vw=innerWidth, vh=innerHeight;
+  const sp=$("spot"); Object.assign(sp.style,{left:r.left-pad+"px",top:r.top-pad+"px",width:r.width+pad*2+"px",height:Math.min(r.height,vh-r.top-12)+pad*2+"px"});
+  $("tipK").textContent=`${ti+1} / ${TOUR.length}`; $("tipH").textContent=t.h; $("tipP").textContent=t.p;
+  $("tipBack").style.visibility=ti?"visible":"hidden"; $("tipNext").textContent=ti===TOUR.length-1?"Done":"Next";
+  const tip=$("tip"), tw=300, th=tip.offsetHeight||150, g=14;
+  let x,y;
+  if(r.right+g+tw<vw-12){x=r.right+g;y=r.top;}
+  else if(r.bottom+g+th<vh-12){x=r.left;y=r.bottom+g;}
+  else if(r.left-g-tw>12){x=r.left-g-tw;y=r.top;}
+  else {x=r.left;y=r.top-g-th;}
+  x=Math.max(12,Math.min(x,vw-tw-12)); y=Math.max(12,Math.min(y,vh-th-12));
+  tip.style.left=x+"px"; tip.style.top=y+"px";
+}
+$("tipNext").onclick=()=>{if(ti<TOUR.length-1){ti++;placeTour();}else endTour();};
+$("tipBack").onclick=()=>{if(ti>0){ti--;placeTour();}};
+$("tipSkip").onclick=endTour;
+addEventListener("resize",()=>{if($("tour").classList.contains("on"))placeTour();});
+addEventListener("keydown",e=>{if(!$("tour").classList.contains("on"))return;if(e.key==="Escape")endTour();if(e.key==="ArrowRight"||e.key==="Enter")$("tipNext").click();if(e.key==="ArrowLeft")$("tipBack").click();});
+
+// ---------- boot
+async function boot(){
+  [C,P]=await Promise.all([j("/api/config"),j("/api/prefs").catch(()=>({}))]);
+  const c=C; S.mode=c.mode; $("ver").textContent=c.version;
+  if(c.mode==="setup"){
+    if(c.notice){$("setupNote").textContent=c.notice;$("setupNote").classList.add("on");}
+    openOnb(c.notice||P.onboarded?"paste":"welcome","first");
+    $("obShortcut").style.display=c.canShortcut&&!c.shortcut?"":"none";
+    await hideSplash(); return;
+  }
+  buildSettings(c);
+  $("mode").className="mode "+c.mode; $("modeTxt").textContent={live:"Live",sandbox:"Sandbox",demo:"Demo"}[c.mode];
+  S.markets=c.markets; S.m=c.markets.find(x=>x.symbol===c.selected)||c.markets[0];
+  applyPrefs(); marketChanged(true); buildMarkets("");
+  if(P.market&&P.market!==S.m?.symbol&&S.markets.some(m=>m.symbol===P.market)) await selectMarket(P.market,true);
+  try{
+    S.accts=await j("/api/accounts");
+    $("acctMenu").innerHTML=S.accts.map(a=>`<button class="it" data-id="${a.id}"><span>${a.number}</span><span>${a.name||""}</span></button>`).join("")||'<div class="grp">No active accounts</div>';
+    const pick=S.accts.find(a=>a.id===P.account)||S.accts[0];
+    if(pick) await loadAcct(pick.id); else banner("No active accounts on this API key.");
+  }catch(e){banner("Couldn't read accounts: "+e.message);}
+  stream(); setInterval(()=>S.a&&loadAcct(S.a.id,true),20000);
+  const t=performance.now(); while(!S.price&&performance.now()-t<2500) await sleep(80);
+  await hideSplash();
+  if(!P.toured) setTimeout(startTour,650);
+}
+function applyPrefs(){
+  if(P.riskMode){S.riskMode=P.riskMode;setTabs("riskMode",S.riskMode);$("riskU").textContent=S.riskMode==="pct"?"% of room":"USD";}
+  if(P.risk!=null&&isFinite(P.risk))$("risk").value=P.risk;
+  if(P.fee!=null)$("fee").value=P.fee; if(P.levUse!=null)$("levUse").value=P.levUse;
+  if(P.side===-1)setSide(-1);
+}
+async function loadAcct(id,quiet){ try{S.a=await j("/api/accounts/"+encodeURIComponent(id));$("acctTxt").textContent=S.a.number;if(!quiet&&P.account!==id)savePrefs({account:id});render();}catch(e){if(!quiet)banner("Couldn't load the account: "+e.message);} }
+function stream(){
+  const es=new EventSource("/api/stream");
+  es.onmessage=e=>{const d=JSON.parse(e.data);if(S.m&&d.symbol===S.m.symbol)setPrice(d.price);};
+  es.addEventListener("status",e=>{const st=JSON.parse(e.data).status||"";
+    if(st.startsWith("no live price")){ if(!S.noFeed){S.noFeed=true;S.follow=false;$("follow").classList.remove("on");$("entry").placeholder="Type your entry price";
+        if(!S.price)toast("No live price from MFP. Type your entry price.");} if(!S.price){$("px").textContent="—";$("pxSub").textContent="no live price";} }
+    else if(!S.price)$("pxSub").textContent=st;});
+  es.onerror=()=>{$("pxSub").textContent="reconnecting";};
+}
+function setPrice(p){
+  const b=$("px"), prev=S.price; S.price=p; b.textContent=fPx(p);
+  if(prev!=null&&p!==prev){b.style.color=p>prev?"var(--green)":"var(--red)";clearTimeout(b._t);b._t=setTimeout(()=>b.style.color="",500);}
+  $("pxSub").textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  if(S.follow)$("entry").value=p.toFixed(pxDec());
+  if(!$("stop").value) defaults();
+  render();
+}
+
+// ---------- markets menu
+function buildMarkets(q){
+  q=q.trim().toLowerCase(); const groups={};
+  S.markets.filter(m=>!q||m.symbol.toLowerCase().includes(q)||(m.name||"").toLowerCase().includes(q)).forEach(m=>{(groups[m.category]??=[]).push(m);});
+  const rank=g=>g==="crypto"?0:g==="indices"?1:2; const order=Object.keys(groups).sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));
+  $("mktList").innerHTML=order.map(g=>`<div class="grp">${g}</div>`+groups[g].map(m=>`<button class="it ${m.symbol===S.m?.symbol?"sel":""}" data-s="${m.symbol}"><span>${m.symbol}</span><span>${m.maxLeverage}×</span></button>`).join("")).join("")||'<div class="grp">No match</div>';
+}
+function closeMenus(){document.querySelectorAll(".dd.open").forEach(d=>d.classList.remove("open"));}
+$("acctBtn").onclick=e=>{e.stopPropagation();const o=$("acctDd").classList.contains("open");closeMenus();if(!o)$("acctDd").classList.add("open");};
+$("mktBtn").onclick=e=>{e.stopPropagation();const o=$("mktDd").classList.contains("open");closeMenus();if(!o){$("mktDd").classList.add("open");$("mktSearch").value="";buildMarkets("");$("mktSearch").focus();}};
+document.addEventListener("click",e=>{if(!e.target.closest(".menu"))closeMenus();});
+$("mktSearch").oninput=e=>buildMarkets(e.target.value);
+$("acctMenu").onclick=e=>{const b=e.target.closest(".it");if(!b)return;closeMenus();loadAcct(b.dataset.id);};
+$("mktList").onclick=e=>{const b=e.target.closest(".it");if(!b)return;closeMenus();selectMarket(b.dataset.s);};
+async function selectMarket(sym,quiet){
+  try{await post("/api/market",{symbol:sym});
+      S.m=S.markets.find(x=>x.symbol===sym)||S.m; S.price=null; $("px").textContent="—"; $("pxSub").textContent="loading"; marketChanged(true); render();
+      if(!quiet)savePrefs({market:sym});}
+  catch(err){toast(err.message);}}
+function marketChanged(reset){
+  $("mktTxt").textContent=S.m?S.m.symbol:"—"; $("sym").textContent=S.m?.symbol||"";
+  if(reset){ S.stopMode=isIdx()?"dist":"pct"; setTabs("stopMode",S.stopMode); $("stop").value=""; if(S.noFeed)$("entry").value=""; defaults(); }
+  $("slipU").textContent=isIdx()?"pts":"price";
+  if(reset&&S.m) $("slip").value=P["slip:"+S.m.symbol]??0;
+}
+function defaults(){
+  if(S.stopMode==="pct") $("stop").value= isIdx()? "0.06" : "1";
+  else if(S.stopMode==="dist"){ if(!S.price && !isIdx()) return; $("stop").value= isIdx()? "15" : (+(S.price*0.01).toFixed(pxDec())).toString(); }
+  else if(S.price) $("stop").value=(S.price*(1-S.side*0.01)).toFixed(pxDec());
+  quick();
+}
+
+// ---------- inputs
+function setTabs(id,v){[...$(id).querySelectorAll("button")].forEach(b=>b.classList.toggle("on",b.dataset.v===v));}
+function setSide(v){S.side=v;$("side").classList.toggle("short",v<0);[...$("side").querySelectorAll("button")].forEach(x=>x.classList.toggle("on",+x.dataset.v===v));}
+$("side").onclick=e=>{const b=e.target.closest("button");if(!b||+b.dataset.v===S.side)return;setSide(+b.dataset.v);savePrefs({side:S.side});
+  if(S.stopMode==="px"){const en=n("entry"),st=n("stop");if(isFinite(en)&&isFinite(st))$("stop").value=(en+(en-st)).toFixed(pxDec());} render();};
+$("stopMode").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  const en=n("entry"), d=curDist(); S.stopMode=b.dataset.v; setTabs("stopMode",S.stopMode);
+  if(isFinite(d)&&d>0&&isFinite(en)){ if(S.stopMode==="dist") $("stop").value=+d.toFixed(pxDec()); else if(S.stopMode==="pct") $("stop").value=+(d/en*100).toFixed(4); else $("stop").value=(en-S.side*d).toFixed(pxDec()); }
+  quick(); render();};
+$("riskMode").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.riskMode=b.dataset.v;setTabs("riskMode",S.riskMode);$("risk").value=S.riskMode==="pct"?"25":"10";$("riskU").textContent=S.riskMode==="pct"?"% of room":"USD";quick();render();savePrefs(currentPrefs());};
+["stop","risk","slip","fee","levUse"].forEach(id=>$(id).addEventListener("input",()=>{quick();render();if(id!=="stop")savePrefs(currentPrefs());}));
+$("entry").addEventListener("input",()=>{S.follow=false;$("follow").classList.remove("on");render();});
+$("follow").onclick=()=>{S.follow=!S.follow;$("follow").classList.toggle("on",S.follow);if(S.follow&&S.price)$("entry").value=S.price.toFixed(pxDec());render();};
+$("copy").onclick=()=>{const t=$("size").textContent.replace(/,/g,""),b=$("copy");if(t==="—"||t==="0")return;
+  navigator.clipboard.writeText(t).then(()=>{b.classList.add("done");b.textContent="Copied ✓";clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove("done");b.textContent="Copy size";},1400);});};
+function quick(){
+  let sv=[];
+  if(S.stopMode==="pct") sv=isIdx()?[0.03,0.05,0.08,0.1,0.15,0.2]:[0.25,0.5,1,1.5,2,3];
+  else if(S.stopMode==="dist"&&isIdx()) sv=[5,10,15,20,30,40];
+  $("stopQuick").innerHTML=sv.map(v=>`<button data-v="${v}" class="${+$("stop").value===v?"on":""}">${v}${S.stopMode==="pct"?"%":""}</button>`).join("");
+  $("stopU").textContent=S.stopMode==="pct"?"%":S.stopMode==="px"?"price":(isIdx()?"pts":"price");
+  const rv=S.riskMode==="usd"?[5,10,15,25,50,100]:[10,20,25,33,50];
+  $("riskQuick").innerHTML=rv.map(v=>`<button data-v="${v}" class="${+$("risk").value===v?"on":""}">${S.riskMode==="usd"?"$"+v:v+"%"}</button>`).join("");
+}
+$("stopQuick").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("stop").value=b.dataset.v;quick();render();};
+$("riskQuick").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("risk").value=b.dataset.v;quick();render();savePrefs(currentPrefs());};
+function entry(){const e=n("entry");return isFinite(e)?e:S.price;}
+function curDist(){const v=n("stop"),en=entry();if(!isFinite(v))return NaN;
+  if(S.stopMode==="dist")return Math.abs(v); if(S.stopMode==="pct")return en*Math.abs(v)/100; return Math.abs(en-v);}
+
+// ---------- render
+function render(){
+  const a=S.a,m=S.m,p=S.price??(isFinite(n("entry"))&&n("entry")>0?n("entry"):null);
+  if(a){
+    $("eq").textContent=fUsd(a.equity);
+    const pnl=a.start?a.equity-a.start:null;
+    $("eqSub").innerHTML=pnl==null?"&nbsp;":`<span class="${pnl>=0?"g":"r"}">${pnl>=0?"+":"−"}${fUsd(Math.abs(pnl))}</span> since start`;
+    $("dll").textContent=a.dailyLossRoom!=null?fUsd(a.dailyLossRoom):"n/a";
+    $("mdd").textContent=a.maxLossRoom!=null?fUsd(a.maxLossRoom):"n/a";
+  }
+  if(m){ $("lev").textContent=m.maxLeverage+"×"; $("levSub").textContent=`${m.symbol} · step ${m.sizeStep}`; }
+  if(!a||!m||!p) return;
+  const o={eq:a.equity,m,price:p,slip:Math.max(0,n("slip")||0),fee:Math.max(0,(n("fee")||0)/100),lu:Math.min(1,Math.max(.05,(n("levUse")||100)/100))};
+  const cap=maxSize(o); $("maxPos").textContent=fSize(cap); $("maxPosSub").textContent=fUsd(cap*p,0)+" notional";
+  const en=entry();
+  $("entryState").textContent=!S.price?"typed":S.follow?"following live":((en-p>=0?"+":"")+fPx(en-p)+" vs live");
+  let err="", d=curDist();
+  if(S.stopMode==="px"){const v=n("stop"); if(isFinite(v)&&(S.side>0?v>=en:v<=en)) err=S.side>0?"A long's stop must be below the entry.":"A short's stop must be above the entry.";}
+  $("stopErr").textContent=err;
+  let risk=n("risk"); if(S.riskMode==="pct"){const rm=room(); risk=rm==null?NaN:rm*risk/100;}
+  const rm=room(); $("dllSub").textContent=a.dailyLossRoom!=null&&isFinite(risk)?`${(risk/a.dailyLossRoom*100).toFixed(0)}% per planned loss`:" ";
+  $("mddSub").textContent=a.maxLossRoom!=null&&isFinite(risk)?`${(risk/a.maxLossRoom*100).toFixed(0)}% per planned loss`:" ";
+  if(err||!isFinite(d)||d<=0||!isFinite(risk)||risk<=0){ $("size").textContent="—"; $("state").className="state bad"; $("state").textContent=err||"Enter a stop and a risk."; ladder(o,risk,NaN); return; }
+  const r=sizeFor(d,risk,o), stopPx=en-S.side*d, fullD=Math.max(0,risk/cap-o.slip-2*o.fee*p);
+  const sz=r.size>0?fSize(r.size):"0", se=$("size");
+  if(se.textContent!==sz){se.textContent=sz; if(S._sz!=null){se.classList.add("bump");requestAnimationFrame(()=>requestAnimationFrame(()=>se.classList.remove("bump")));} S._sz=sz;}
+  $("notional").textContent=r.size>0?`${fUsd(r.notional,0)} notional`:" ";
+  $("loss").innerHTML=`<span class="${r.capped?"a":""}">${fUsd(r.loss)}</span>`;
+  $("share").textContent=(r.loss/risk*100).toFixed(0)+"% of "+fUsd(risk);
+  $("stopPx").textContent=fPx(stopPx);
+  $("stopDist").textContent=`${fDist(d)} · ${fPct(d/en*100)}`;
+  $("levUsed").textContent=(r.notional/a.equity).toFixed(2)+"×";
+  $("fees").textContent=fUsd(r.fees);
+  const st=$("state");
+  if(r.size<=0){st.className="state bad";st.textContent=`Can't place this: ${r.note}.`;}
+  else if(r.capped){st.className="state cap";st.innerHTML=`Capped by the ${m.maxLeverage}× leverage limit at ${fSize(r.cap)} ${m.symbol}. Full ${fUsd(risk)} risk needs a stop of ${fDist(fullD)} (${fPct(fullD/en*100)}) or wider.`;}
+  else {st.className="state";st.textContent=`Full risk. A stop-out costs ${fUsd(r.loss)}${o.slip||o.fee?", slippage and fees included":""}.`;}
+  $("tp").innerHTML='<div class="h">Target</div><div class="h">Price</div><div class="h">Profit</div>'+[1,1.5,2,3].map(R=>{const tp=en+S.side*R*d;return `<div class="muted">${R}R</div><div>${fPx(tp)}</div><div class="g">${r.size>0?"+"+fUsd(r.size*R*d-r.fees):"—"}</div>`;}).join("");
+  const bar=(roomV,i,v)=>{const el=$(i);if(roomV==null||roomV<=0){el.style.width="0";$(v).textContent="n/a";return;}const u=r.loss/roomV;el.style.width=Math.min(100,u*100)+"%";el.className=u>=1?"bad":u>=.5?"cap":"";$(v).textContent=(u*100).toFixed(0)+"%";};
+  bar(a.dailyLossRoom,"uDll","uDllV"); bar(a.maxLossRoom,"uMdd","uMddV");
+  if(r.size>0&&a.dailyLossRoom!=null&&r.loss>=a.dailyLossRoom){st.className="state bad";st.textContent=`One stop-out (${fUsd(r.loss)}) hits your daily loss limit — only ${fUsd(a.dailyLossRoom)} left today.`;}
+  if(r.size>0&&a.maxLossRoom!=null&&r.loss>=a.maxLossRoom){st.className="state bad";st.textContent=`One stop-out (${fUsd(r.loss)}) breaches your max-loss floor — only ${fUsd(a.maxLossRoom)} left.`;}
+  ladder(o,risk,d);
+}
+function ladder(o,risk,cur){
+  if(!isFinite(risk)||risk<=0||!isFinite(cur)){$("ladder").innerHTML="";return;}
+  const mult=[0.25,0.5,0.75,1,1.5,2,3,4];
+  $("ladder").innerHTML=mult.map(k=>{const d=cur*k,r=sizeFor(d,risk,o),sh=Math.min(1,r.loss/risk);
+    const flag=r.size<=0?'<span class="flag no">no size</span>':r.capped?'<span class="flag cap">capped</span>':'<span class="flag">full</span>';
+    return `<tr class="${k===1?"cur":""}" data-d="${d}"><td>${fDist(d)}</td><td>${fPct(d/o.price*100)}</td><td>${fSize(r.size)}</td><td>${fUsd(r.notional,0)}</td><td>${fUsd(r.loss)}</td><td><div class="track"><i class="${r.capped?"cap":""}" style="width:${sh*100}%"></i></div></td><td>${flag}</td></tr>`;}).join("");
+}
+$("ladder").onclick=e=>{const tr=e.target.closest("tr");if(!tr)return;const d=+tr.dataset.d,en=entry();
+  $("stop").value=S.stopMode==="dist"?+d.toFixed(pxDec()):S.stopMode==="pct"?+(d/en*100).toFixed(4):(en-S.side*d).toFixed(pxDec()); quick(); render();};
+
+quick();
+boot().catch(e=>{banner("Couldn't start: "+e.message);hideSplash();});
+</script>
+</body>
+</html>
