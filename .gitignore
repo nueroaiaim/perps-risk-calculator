@@ -1,0 +1,7 @@
+# never commit keys
+.env
+*.key
+key.txt
+config.json
+__pycache__/
+*.pyc
